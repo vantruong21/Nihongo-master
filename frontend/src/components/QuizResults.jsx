@@ -1,5 +1,3 @@
-import React from 'react';
-
 const LiquidBackground = () => (
   <div className="liquid-bg-container">
     <div className="liquid-blob blob-1"></div>

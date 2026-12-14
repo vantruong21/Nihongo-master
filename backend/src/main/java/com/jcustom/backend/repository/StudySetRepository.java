@@ -11,7 +11,11 @@ import java.util.List;
 @Repository
 public interface StudySetRepository extends JpaRepository<StudySet, Long> {
 
-    @Query("SELECT new com.jcustom.backend.dto.StudySetSummaryDTO(s.id, s.title, s.description, size(s.questions)) FROM StudySet s")
+    @Query("SELECT new com.jcustom.backend.dto.StudySetSummaryDTO(" +
+           "s.id, s.title, s.description, size(s.questions), f.id, f.name, f.level) " +
+           "FROM StudySet s LEFT JOIN s.folder f")
     List<StudySetSummaryDTO> findAllSummary();
+
+    List<StudySet> findByFolderId(Long folderId);
 }
 

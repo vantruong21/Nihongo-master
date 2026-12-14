@@ -1,13 +1,17 @@
 package com.jcustom.backend.controller;
 
 import com.jcustom.backend.dto.ImportRequest;
+import com.jcustom.backend.entity.Folder;
 import com.jcustom.backend.entity.Question;
 import com.jcustom.backend.entity.StudySet;
 import com.jcustom.backend.service.StudySetService;
+import com.jcustom.backend.repository.FolderRepository;
 import com.jcustom.backend.repository.QuestionRepository;
 import com.jcustom.backend.repository.StudySetRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -16,13 +20,16 @@ import java.util.List;
 @RequestMapping("/api/study-sets")
 @RequiredArgsConstructor
 @CrossOrigin(origins = "*") // Cho phép Frontend truy cập trong giai đoạn phát triển
+@SuppressWarnings("null")
 public class StudySetController {
 
     private final StudySetService studySetService;
     private final StudySetRepository studySetRepository;
     private final QuestionRepository questionRepository;
+    private final FolderRepository folderRepository;
 
     @PostMapping("/import")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<StudySet> importStudySet(@RequestBody ImportRequest request) {
         System.out.println("Received import request for: " + request.getTitle());
         System.out.println("Number of cards: " + (request.getCards() != null ? request.getCards().size() : 0));
@@ -49,6 +56,8 @@ public class StudySetController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'USER', 'GUEST')")
+    @Transactional(readOnly = true)
     public ResponseEntity<StudySet> getStudySetById(@PathVariable Long id) {
         if (id == null) {
             return ResponseEntity.badRequest().build();
@@ -59,26 +68,38 @@ public class StudySetController {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<?> updateStudySet(@PathVariable Long id, @RequestBody java.util.Map<String, String> body) {
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
+    public ResponseEntity<?> updateStudySet(@PathVariable Long id, @RequestBody java.util.Map<String, Object> body) {
         if (id == null) {
             return ResponseEntity.badRequest().build();
         }
         return studySetRepository.findById(id).map(existing -> {
-            String newTitle = body.get("title");
-            String newDescription = body.get("description");
-            if (newTitle != null && !newTitle.isBlank()) {
+            Object titleObj = body.get("title");
+            Object descObj = body.get("description");
+            if (titleObj instanceof String newTitle && !newTitle.isBlank()) {
                 existing.setTitle(newTitle);
             }
-            if (newDescription != null) {
+            if (descObj instanceof String newDescription) {
                 existing.setDescription(newDescription);
             }
-            @SuppressWarnings("null")
+            if (body.containsKey("folderId")) {
+                Object folderObj = body.get("folderId");
+                if (folderObj == null || folderObj.toString().isBlank()) {
+                    existing.setFolder(null);
+                } else {
+                    Long folderId = Long.valueOf(folderObj.toString());
+                    Folder folder = folderRepository.findById(folderId).orElse(null);
+                    existing.setFolder(folder);
+                }
+            }
             StudySet updated = studySetRepository.save(existing);
             return ResponseEntity.ok(updated);
         }).orElse(ResponseEntity.notFound().build());
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> deleteStudySet(@PathVariable Long id) {
         if (id == null) {
             return ResponseEntity.badRequest().build();

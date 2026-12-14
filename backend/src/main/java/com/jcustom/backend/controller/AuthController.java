@@ -17,6 +17,7 @@ import java.util.Map;
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor
 @CrossOrigin(origins = "*")
+@SuppressWarnings("null")
 public class AuthController {
 
     private final UserRepository userRepository;
@@ -24,61 +25,67 @@ public class AuthController {
     private final JwtUtil jwtUtil;
 
     @PostMapping("/register")
-    @SuppressWarnings("null")
     public ResponseEntity<?> register(@RequestBody AuthRequest request) {
+        String username = request.getUsername() != null ? request.getUsername().trim() : "";
+        String email = request.getEmail() != null ? request.getEmail().trim() : "";
+        String password = request.getPassword();
+
         // Validation
-        if (request.getUsername() == null || request.getUsername().trim().isEmpty()) {
+        if (username.isEmpty()) {
             return ResponseEntity.badRequest().body(Map.of("error", "Username is required"));
         }
-        if (request.getPassword() == null || request.getPassword().length() < 4) {
+        if (password == null || password.length() < 4) {
             return ResponseEntity.badRequest().body(Map.of("error", "Password must be at least 4 characters"));
         }
-        if (request.getEmail() == null || !request.getEmail().contains("@")) {
+        if (email.isEmpty() || !email.contains("@")) {
             return ResponseEntity.badRequest().body(Map.of("error", "Valid email is required"));
         }
-        if (userRepository.existsByUsername(request.getUsername())) {
+        if (userRepository.existsByUsername(username)) {
             return ResponseEntity.badRequest().body(Map.of("error", "Username already exists"));
         }
-        if (userRepository.existsByEmail(request.getEmail())) {
+        if (userRepository.existsByEmail(email)) {
             return ResponseEntity.badRequest().body(Map.of("error", "Email already exists"));
         }
 
-        // Tài khoản đầu tiên trong hệ thống sẽ là ADMIN
-        String role = userRepository.count() == 0 ? "ADMIN" : "GUEST";
+        // All newly registered accounts receive the standard USER role (never ADMIN)
+        String role = "USER";
 
         User user = User.builder()
-                .username(request.getUsername())
-                .password(passwordEncoder.encode(request.getPassword()))
-                .email(request.getEmail())
+                .username(username)
+                .password(passwordEncoder.encode(password))
+                .email(email)
                 .role(role)
                 .build();
 
         userRepository.save(user);
 
-        String token = jwtUtil.generateToken(user.getUsername(), user.getRole());
+        String token = jwtUtil.generateToken(user.getUsername(), role);
 
         return ResponseEntity.ok(AuthResponse.builder()
                 .token(token)
                 .username(user.getUsername())
-                .role(user.getRole())
+                .role(role)
                 .build());
     }
 
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody AuthRequest request) {
-        User user = userRepository.findByUsername(request.getUsername())
+        String username = request.getUsername() != null ? request.getUsername().trim() : "";
+        User user = userRepository.findByUsername(username)
                 .orElse(null);
 
-        if (user == null || !passwordEncoder.matches(request.getPassword(), user.getPassword())) {
+        if (user == null || request.getPassword() == null
+                || !passwordEncoder.matches(request.getPassword(), user.getPassword())) {
             return ResponseEntity.status(401).body(Map.of("error", "Invalid username or password"));
         }
 
-        String token = jwtUtil.generateToken(user.getUsername(), user.getRole());
+        String role = normalizeRole(user.getRole());
+        String token = jwtUtil.generateToken(user.getUsername(), role);
 
         return ResponseEntity.ok(AuthResponse.builder()
                 .token(token)
                 .username(user.getUsername())
-                .role(user.getRole())
+                .role(role)
                 .build());
     }
 
@@ -97,7 +104,14 @@ public class AuthController {
 
         return ResponseEntity.ok(AuthResponse.builder()
                 .username(user.getUsername())
-                .role(user.getRole())
+                .role(normalizeRole(user.getRole()))
                 .build());
+    }
+
+    private String normalizeRole(String role) {
+        if (role == null || role.isBlank()) {
+            return "USER";
+        }
+        return role.trim().toUpperCase();
     }
 }

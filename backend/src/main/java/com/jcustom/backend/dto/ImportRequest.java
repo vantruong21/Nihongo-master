@@ -8,6 +8,7 @@ import java.util.List;
 public class ImportRequest {
     private String title;
     private String description;
+    private Long folderId;
     private List<CardDto> cards;
 
     @Data

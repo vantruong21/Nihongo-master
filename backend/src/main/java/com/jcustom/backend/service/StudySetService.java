@@ -1,8 +1,10 @@
 package com.jcustom.backend.service;
 
 import com.jcustom.backend.dto.ImportRequest;
+import com.jcustom.backend.entity.Folder;
 import com.jcustom.backend.entity.Question;
 import com.jcustom.backend.entity.StudySet;
+import com.jcustom.backend.repository.FolderRepository;
 import com.jcustom.backend.repository.StudySetRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -15,6 +17,7 @@ import java.util.stream.Collectors;
 public class StudySetService {
 
     private final StudySetRepository studySetRepository;
+    private final FolderRepository folderRepository;
     private final com.jcustom.backend.repository.QuizSessionRepository quizSessionRepository;
 
     @Transactional
@@ -30,9 +33,15 @@ public class StudySetService {
     @Transactional
     @SuppressWarnings("null")
     public StudySet importStudySet(ImportRequest request) {
+        Folder folder = null;
+        if (request.getFolderId() != null) {
+            folder = folderRepository.findById(request.getFolderId()).orElse(null);
+        }
+
         StudySet studySet = StudySet.builder()
                 .title(request.getTitle())
                 .description(request.getDescription())
+                .folder(folder)
                 .build();
 
         if (request.getCards() != null) {

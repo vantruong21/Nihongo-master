@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { API_BASE_URL } from '../config';
 
 const LiquidBackground = () => (
@@ -10,7 +10,7 @@ const LiquidBackground = () => (
   </div>
 );
 
-const AuthPage = ({ onAuth }) => {
+const AuthPage = ({ onAuth, onBack, promptMessage }) => {
   const [isLogin, setIsLogin] = useState(true);
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
@@ -48,7 +48,7 @@ const AuthPage = ({ onAuth }) => {
       localStorage.setItem('token', data.token);
       localStorage.setItem('user', JSON.stringify({ username: data.username, role: data.role }));
       onAuth({ token: data.token, username: data.username, role: data.role });
-    } catch (err) {
+    } catch {
       setError('Cannot connect to server');
       setLoading(false);
     }
@@ -58,7 +58,19 @@ const AuthPage = ({ onAuth }) => {
     <div className="min-h-screen flex items-center justify-center p-8 relative overflow-hidden">
       <LiquidBackground />
 
-      <div className="w-full max-w-md space-y-12 animate-fade-in-up z-10">
+      <div className="w-full max-w-md space-y-10 animate-fade-in-up z-10">
+
+        {onBack && (
+          <div>
+            <button
+              type="button"
+              onClick={onBack}
+              className="glass-link text-[10px] uppercase tracking-[0.2em] text-zen-black/60 hover:text-zen-black transition-colors duration-300 inline-block font-bold cursor-pointer"
+            >
+              ← Back to Repository
+            </button>
+          </div>
+        )}
 
         {/* Logo */}
         <div className="text-center space-y-4">
@@ -67,7 +79,7 @@ const AuthPage = ({ onAuth }) => {
           </h1>
           <div className="w-16 h-0.5 bg-gradient-to-r from-transparent via-zen-black to-transparent mx-auto"></div>
           <p className="text-[10px] uppercase tracking-[0.4em] text-zen-black/60 font-semibold">
-            {isLogin ? 'Welcome back' : 'Create your account'}
+            {promptMessage || (isLogin ? 'Welcome back' : 'Create your account')}
           </p>
         </div>
 
@@ -154,6 +166,7 @@ const AuthPage = ({ onAuth }) => {
             <p className="text-xs text-zen-black/60 font-light">
               {isLogin ? "Don't have an account?" : 'Already have an account?'}
               <button
+                type="button"
                 onClick={() => { setIsLogin(!isLogin); setError(''); }}
                 className="ml-2 text-zen-black glass-link font-semibold cursor-pointer"
               >
@@ -162,11 +175,6 @@ const AuthPage = ({ onAuth }) => {
             </p>
           </div>
         </div>
-
-        {/* Info */}
-        <p className="text-center text-[9px] uppercase tracking-[0.3em] text-zen-black/40 font-medium">
-          First account registered = ADMIN
-        </p>
       </div>
     </div>
   );

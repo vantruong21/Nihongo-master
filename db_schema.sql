@@ -11,6 +11,7 @@ DROP TABLE IF EXISTS `quiz_details`;
 DROP TABLE IF EXISTS `quiz_sessions`;
 DROP TABLE IF EXISTS `questions`;
 DROP TABLE IF EXISTS `study_sets`;
+DROP TABLE IF EXISTS `folders`;
 DROP TABLE IF EXISTS `users`;
 SET FOREIGN_KEY_CHECKS = 1;
 
@@ -26,14 +27,26 @@ CREATE TABLE `users` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- -----------------------------------------------------------------------------
--- 2. Table: study_sets
+-- 2. Table: folders
+-- -----------------------------------------------------------------------------
+CREATE TABLE `folders` (
+  `id` BIGINT AUTO_INCREMENT PRIMARY KEY,
+  `name` VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `level` VARCHAR(20) DEFAULT NULL,
+  `description` TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- -----------------------------------------------------------------------------
+-- 3. Table: study_sets
 -- -----------------------------------------------------------------------------
 CREATE TABLE `study_sets` (
   `id` BIGINT AUTO_INCREMENT PRIMARY KEY,
   `title` VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `description` TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
   `user_id` BIGINT NULL,
-  CONSTRAINT `fk_studyset_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
+  `folder_id` BIGINT NULL,
+  CONSTRAINT `fk_studyset_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_studyset_folder` FOREIGN KEY (`folder_id`) REFERENCES `folders` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- -----------------------------------------------------------------------------

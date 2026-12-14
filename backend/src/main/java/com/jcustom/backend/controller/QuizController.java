@@ -1,11 +1,13 @@
 package com.jcustom.backend.controller;
 
 import com.jcustom.backend.entity.QuizSession;
+import com.jcustom.backend.repository.UserRepository;
 import com.jcustom.backend.service.QuizService;
 import com.jcustom.backend.repository.QuizSessionRepository;
 import com.jcustom.backend.repository.QuizDetailRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.*;
@@ -14,14 +16,20 @@ import java.util.*;
 @RequestMapping("/api/quiz")
 @RequiredArgsConstructor
 @CrossOrigin(origins = "*")
+@SuppressWarnings("null")
 public class QuizController {
 
     private final QuizService quizService;
     private final QuizSessionRepository quizSessionRepository;
     private final QuizDetailRepository quizDetailRepository;
+    private final UserRepository userRepository;
 
     @PostMapping("/session")
-    public ResponseEntity<QuizSession> saveSession(@RequestBody QuizSession session) {
+    public ResponseEntity<QuizSession> saveSession(@RequestBody QuizSession session, Authentication authentication) {
+        if (authentication != null) {
+            userRepository.findByUsername(authentication.getName())
+                    .ifPresent(session::setUser);
+        }
         return ResponseEntity.ok(quizService.saveSession(session));
     }
 

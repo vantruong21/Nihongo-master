@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 
-const ImportModal = ({ isOpen, onClose, onImport }) => {
+const ImportModal = ({ isOpen, onClose, onImport, folders = [], defaultFolderId = '' }) => {
   const [dragActive, setDragActive] = useState(false);
   const [jsonData, setJsonData] = useState('');
+  const [selectedFolderId, setSelectedFolderId] = useState(defaultFolderId ? String(defaultFolderId) : '');
   const [error, setError] = useState('');
   const [isClosing, setIsClosing] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -53,7 +54,10 @@ const ImportModal = ({ isOpen, onClose, onImport }) => {
       }
       setError('');
       setLoading(true);
-      await onImport(parsed);
+      const payload = selectedFolderId
+        ? { ...parsed, folderId: Number(selectedFolderId) }
+        : parsed;
+      await onImport(payload);
     } catch (err) {
       if (err.name === 'SyntaxError') {
         setError('Invalid JSON format. Please check your syntax.');
@@ -110,6 +114,27 @@ const ImportModal = ({ isOpen, onClose, onImport }) => {
               <p className="text-[10px] text-zen-black/60 mt-1.5 font-medium">or paste JSON data below</p>
             </div>
           </div>
+
+          {/* Folder Selector */}
+          {folders.length > 0 && (
+            <div>
+              <label className="text-[9px] uppercase tracking-[0.25em] text-zen-black/60 font-bold block mb-1.5">
+                Assign to Folder (Optional)
+              </label>
+              <select
+                value={selectedFolderId}
+                onChange={(e) => setSelectedFolderId(e.target.value)}
+                className="w-full glass-input px-4 py-2.5 text-xs font-medium focus:outline-none rounded-xl text-zen-black cursor-pointer"
+              >
+                <option value="">Uncategorized (No folder)</option>
+                {folders.map((folder) => (
+                  <option key={folder.id} value={folder.id}>
+                    {folder.level ? `[${folder.level}] ` : ''}{folder.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {/* Textarea */}
           <div className="relative">

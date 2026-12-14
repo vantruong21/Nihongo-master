@@ -1,5 +1,16 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import * as wanakana from 'wanakana';
+
+const buildMcqOptions = (qList, idx) => {
+  const target = qList[idx];
+  if (!target) return [];
+  const distractors = qList
+    .filter(q => q.id !== target.id)
+    .map(q => q.answer)
+    .sort(() => 0.5 - Math.random())
+    .slice(0, 3);
+  return [target.answer, ...distractors].sort(() => 0.5 - Math.random());
+};
 
 const LiquidBackground = () => (
   <div className="liquid-bg-container">
@@ -11,12 +22,19 @@ const LiquidBackground = () => (
 );
 
 const QuizEngine = ({ studySet, mode, onFinish, onBack }) => {
+  // Shuffle the questions once at mount
+  const [questions] = useState(() => [...studySet.questions].sort(() => Math.random() - 0.5));
+  // Pre-determine mode for each question in Genius mode (fixed at mount)
+  const [geniusModeMap] = useState(() =>
+    mode === 'GENIUS' ? questions.map(() => (Math.random() > 0.5 ? 'TYPING' : 'MCQ')) : []
+  );
+
   const [currentIndex, setCurrentIndex] = useState(0);
   const [userInput, setUserInput] = useState('');
-  const [options, setOptions] = useState([]);
+  const [options, setOptions] = useState(() => buildMcqOptions(questions, 0));
   const [timeLeft, setTimeLeft] = useState(mode === 'GENIUS' ? 10 : null);
   const [results, setResults] = useState([]);
-  const [startTime] = useState(new Date());
+  const [startTime] = useState(() => new Date());
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [feedback, setFeedback] = useState(null);
   const [showConfirmExit, setShowConfirmExit] = useState(false);
@@ -32,17 +50,6 @@ const QuizEngine = ({ studySet, mode, onFinish, onBack }) => {
     setUserInput(wanakana.toHiragana(val, { IMEMode: true }));
   };
 
-  // Shuffle the questions once at the beginning of the quiz session
-  const questions = useMemo(() => {
-    return [...studySet.questions].sort(() => Math.random() - 0.5);
-  }, [studySet.questions]);
-
-  // Pre-determine mode for each question in Genius mode (fixed at mount)
-  const geniusModeMap = useMemo(() => {
-    if (mode !== 'GENIUS') return [];
-    return questions.map(() => (Math.random() > 0.5 ? 'TYPING' : 'MCQ'));
-  }, [mode, questions]);
-
   const currentQuestion = questions[currentIndex];
 
   // Determine current question's input type
@@ -52,45 +59,9 @@ const QuizEngine = ({ studySet, mode, onFinish, onBack }) => {
     return geniusModeMap[currentIndex] || 'TYPING';
   }, [mode, currentIndex, geniusModeMap]);
 
-  const generateOptions = useCallback(() => {
-    if (!currentQuestion) return [];
-    const distractors = questions
-      .filter(q => q.id !== currentQuestion.id)
-      .map(q => q.answer)
-      .sort(() => 0.5 - Math.random())
-      .slice(0, 3);
-    return [currentQuestion.answer, ...distractors].sort(() => 0.5 - Math.random());
-  }, [currentIndex, questions, currentQuestion]);
-
-  // Reset state when moving to a new question
-  useEffect(() => {
-    if (currentInputType === 'MCQ') {
-      setOptions(generateOptions());
-    }
-    if (mode === 'GENIUS') {
-      setTimeLeft(10);
-    }
-    // Reset hint, mnemonic, and answered guard on every new question
-    setShowHint(false);
-    setShowMnemonic(false);
-    answeredRef.current = false;
-  }, [currentIndex, currentInputType, mode, generateOptions]);
-
-  // Timer for Genius Mode - only runs when NOT transitioning and no feedback shown
-  useEffect(() => {
-    if (mode === 'GENIUS' && timeLeft !== null && !feedback && !isTransitioning) {
-      if (timeLeft <= 0) {
-        handleAnswer(null);
-        return;
-      }
-      const timer = setInterval(() => setTimeLeft(prev => prev - 1), 1000);
-      return () => clearInterval(timer);
-    }
-  }, [timeLeft, mode, feedback, isTransitioning]);
-
-  const handleAnswer = (answer) => {
+  const handleAnswer = useCallback((answer) => {
     // Guard: prevent double-fire from timer AND feedback state
-    if (answeredRef.current) return;
+    if (answeredRef.current || !currentQuestion) return;
     answeredRef.current = true;
 
     const isCorrect = answer !== null && (
@@ -100,7 +71,7 @@ const QuizEngine = ({ studySet, mode, onFinish, onBack }) => {
     );
 
     setFeedback(isCorrect ? 'correct' : 'wrong');
-    
+
     const detail = {
       questionId: currentQuestion.id,
       userAnswer: answer || "TIME_OUT",
@@ -113,18 +84,38 @@ const QuizEngine = ({ studySet, mode, onFinish, onBack }) => {
     setTimeout(() => {
       setFeedback(null);
       setIsTransitioning(true);
-      
+
       setTimeout(() => {
         if (currentIndex < questions.length - 1) {
-          setCurrentIndex(prev => prev + 1);
+          const nextIdx = currentIndex + 1;
+          setCurrentIndex(nextIdx);
           setUserInput('');
+          setOptions(buildMcqOptions(questions, nextIdx));
+          if (mode === 'GENIUS') {
+            setTimeLeft(10);
+          }
+          setShowHint(false);
+          setShowMnemonic(false);
+          answeredRef.current = false;
         } else {
           onFinish(newResults, startTime);
         }
         setIsTransitioning(false);
       }, 200);
     }, 1200); // 1.2s to review feedback
-  };
+  }, [currentQuestion, currentInputType, results, currentIndex, questions, mode, onFinish, startTime]);
+
+  // Timer for Genius Mode - only runs when NOT transitioning and no feedback shown
+  useEffect(() => {
+    if (mode === 'GENIUS' && timeLeft !== null && !feedback && !isTransitioning) {
+      if (timeLeft <= 0) {
+        const timeoutId = setTimeout(() => handleAnswer(null), 0);
+        return () => clearTimeout(timeoutId);
+      }
+      const timer = setInterval(() => setTimeLeft(prev => prev - 1), 1000);
+      return () => clearInterval(timer);
+    }
+  }, [timeLeft, mode, feedback, isTransitioning, handleAnswer]);
 
   if (!currentQuestion) return null;
 
